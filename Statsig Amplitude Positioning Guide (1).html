@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mixpanel vs Amplitude + Statsig — GTM Field Guide</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --purple-10: #150040; --purple-09: #2E1670; --purple-08: #472BA0;
+    --purple-07: #5F41CF; --purple-06: #7856FF; --purple-05: #9074FF;
+    --purple-04: #A993FF; --purple-03: #C1B1FF; --purple-02: #DAD0FF; --purple-01: #F2EEFF;
+    --gray-10: #1F2023; --gray-09: #515151; --gray-08: #797979; --gray-07: #A2A2A2;
+    --gray-06: #CACACA; --gray-05: #D5D5D5; --gray-04: #DFDFDF; --gray-03: #EAEAEA;
+    --gray-02: #F4F4F4; --gray-01: #FAFAFA;
+    --mint-01: #F2FCFB; --mint-02: #DBF7F4; --mint-07: #5FB6AC; --mint-08: #408A81; --mint-09: #205F56;
+    --grass-01: #EBF6F1; --grass-02: #C8E7D8; --grass-07: #2C885C; --grass-08: #1E6844; --grass-09: #0F472C;
+    --lava-01: #FFF0ED; --lava-02: #FFD7CF; --lava-07: #CC5849; --lava-08: #993C3B; --lava-09: #661D2D;
+    --mustard-01: #FEF8EB; --mustard-02: #FDECC8; --mustard-07: #CA9430; --mustard-08: #9C6B25; --mustard-09: #6E4319;
+    --pool-01: #F0F9FE; --pool-02: #D7EDFC; --pool-07: #5698C7; --pool-08: #3A729A; --pool-09: #1D4B6D;
+    --body: rgba(0,0,0,0.70);
+  }
+
+  body {
+    font-family: 'Garnett', 'Inter', system-ui, -apple-system, sans-serif;
+    background: #f0eef8;
+    min-height: 100vh;
+    padding: 40px 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .wrap {
+    background: var(--gray-01);
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 720px;
+    width: 100%;
+    box-shadow: 0 2px 24px rgba(120,86,255,0.08), 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--gray-03);
+    margin-bottom: 20px;
+  }
+  .header-logo {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  }
+  .logo-mark {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: var(--purple-06);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-mark svg { width: 16px; height: 16px; fill: white; }
+  .logo-name { font-size: 13px; font-weight: 500; color: var(--purple-06); letter-spacing: 0.01em; }
+  h1 { font-size: 22px; font-weight: 500; color: var(--gray-10); line-height: 1.2; margin-bottom: 4px; }
+  .subtitle { font-family: 'Apercu Mono Pro','Courier New',monospace; font-size: 12px; color: var(--gray-08); }
+  .badge {
+    font-size: 11px; font-weight: 500; padding: 5px 12px; border-radius: 6px; white-space: nowrap; flex-shrink: 0;
+    background: var(--lava-01); color: var(--lava-08); border: 1px solid var(--lava-02);
+  }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 24px; }
+  .tab {
+    font-size: 13px; font-weight: 400; padding: 7px 16px;
+    border-radius: 40px; border: 1px solid var(--gray-03);
+    background: white; color: var(--gray-09); cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .tab:hover { border-color: var(--purple-04); color: var(--purple-06); }
+  .tab.active { background: var(--gray-10); color: white; border-color: var(--gray-10); font-weight: 500; }
+
+  /* ── Panels ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: white; border: 1px solid var(--gray-03);
+    border-radius: 8px; padding: 20px; margin-bottom: 12px;
+  }
+  .card:last-child { margin-bottom: 0; }
+  .card.dark { background: var(--purple-10); border-color: rgba(255,255,255,0.1); }
+  .card.c-purple { background: var(--purple-01); border-color: var(--purple-02); }
+  .card.c-grass  { background: var(--grass-01);  border-color: var(--grass-02); }
+  .card.c-mustard{ background: var(--mustard-01); border-color: var(--mustard-02); }
+
+  /* ── Typography ── */
+  .lbl {
+    display: block;
+    font-family: 'Apercu Mono Pro','Courier New',monospace;
+    font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--gray-08); margin-bottom: 8px;
+  }
+  .card.dark .lbl { color: var(--purple-04); }
+  .card-title { font-size: 15px; font-weight: 500; color: var(--gray-10); line-height: 1.4; margin-bottom: 6px; }
+  .card.dark .card-title { color: var(--purple-03); }
+  .card-body { font-size: 13px; color: var(--body); line-height: 1.75; }
+  .card.dark .card-body { color: rgba(255,255,255,0.65); }
+
+  /* ── Two column ── */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+
+  /* ── Win / Loss rows ── */
+  .win-row, .loss-row {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 12px; border-radius: 6px; margin-bottom: 6px;
+  }
+  .win-row  { background: var(--grass-01); }
+  .loss-row { background: var(--lava-01); }
+  .win-row:last-child, .loss-row:last-child { margin-bottom: 0; }
+  .wi { flex-shrink: 0; font-size: 13px; margin-top: 1px; }
+  .wi.g { color: var(--grass-07); }
+  .wi.r { color: var(--lava-07); }
+  .win-row  .rt { font-size: 13px; font-weight: 500; color: var(--grass-09); margin-bottom: 2px; }
+  .win-row  .rb { font-size: 12px; color: var(--grass-08); line-height: 1.5; }
+  .loss-row .rt { font-size: 13px; font-weight: 500; color: var(--lava-09);  margin-bottom: 2px; }
+  .loss-row .rb { font-size: 12px; color: var(--lava-08); line-height: 1.5; }
+
+  /* ── Tags ── */
+  .tag { display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 6px; font-weight: 500; }
+  .t-purple { background: var(--purple-01); color: var(--purple-07); }
+  .t-mustard { background: var(--mustard-01); color: var(--mustard-08); }
+  .t-pool   { background: var(--pool-01);   color: var(--pool-08); }
+
+  /* ── Questions ── */
+  .q-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+  .q-row:last-child { margin-bottom: 0; }
+  .q-t { font-size: 13px; font-weight: 500; color: var(--gray-10); line-height: 1.5; margin-bottom: 3px; }
+  .q-w { font-size: 12px; color: var(--gray-08); line-height: 1.5; }
+
+  /* ── Objections ── */
+  .obj { border-bottom: 1px solid var(--gray-03); padding-bottom: 14px; margin-bottom: 14px; }
+  .obj:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .obj-btn {
+    background: none; border: none; cursor: pointer; text-align: left; width: 100%;
+    padding: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  }
+  .obj-q { font-size: 13px; font-weight: 500; color: var(--gray-10); line-height: 1.5; font-style: italic; }
+  .obj-ico {
+    font-size: 18px; color: var(--gray-07); flex-shrink: 0; margin-top: 0;
+    line-height: 1; transition: transform .2s;
+    width: 20px; text-align: center;
+  }
+  .obj-body { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .obj-body[hidden] { display: none; }
+  .ack { background: var(--gray-02); border-radius: 6px; padding: 10px 12px; }
+  .rfm { background: var(--mint-01); border-left: 3px solid var(--mint-07); border-radius: 0 6px 6px 0; padding: 10px 12px; }
+  .rdr { background: var(--purple-01); border-left: 3px solid var(--purple-06); border-radius: 0 6px 6px 0; padding: 10px 12px; }
+  .sl { font-family: 'Apercu Mono Pro','Courier New',monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+  .ack .sl { color: var(--gray-08); }
+  .rfm .sl { color: var(--mint-08); }
+  .rdr .sl { color: var(--purple-07); }
+  .st { font-size: 13px; line-height: 1.65; }
+  .ack .st { color: var(--body); }
+  .rfm .st { color: var(--mint-09); }
+  .rdr .st { color: var(--purple-08); }
+
+  /* ── Offer ── */
+  .offer-hero { background: var(--gray-10); border-radius: 8px; padding: 28px; margin-bottom: 12px; }
+  .offer-hero .lbl { color: var(--purple-04); }
+  .offer-n { font-size: 28px; font-weight: 500; color: white; line-height: 1.15; margin: 8px 0 8px; }
+  .offer-s { font-size: 13px; color: rgba(255,255,255,0.60); line-height: 1.65; }
+  .req-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--gray-03); }
+  .req-row:last-child { border-bottom: none; }
+  .req-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--purple-06); flex-shrink: 0; margin-top: 6px; }
+  .req-l { font-size: 13px; font-weight: 500; color: var(--gray-10); margin-bottom: 2px; }
+  .req-n { font-size: 12px; color: var(--gray-08); line-height: 1.5; }
+  .proof-row { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--gray-03); flex-wrap: wrap; }
+  .proof-row:last-child { border-bottom: none; }
+
+  /* ── Feature table ── */
+  .ft { width: 100%; font-size: 12px; border-collapse: collapse; table-layout: fixed; }
+  .ft th { padding: 6px 4px 10px; color: var(--gray-08); font-weight: 500; border-bottom: 1px solid var(--gray-03); text-align: center; }
+  .ft th:first-child { text-align: left; }
+  .ft td { padding: 7px 4px; border-bottom: 1px solid var(--gray-03); color: var(--body); text-align: center; }
+  .ft tr:last-child td { border-bottom: none; }
+  .ft td:first-child { text-align: left; }
+  .ft tr:nth-child(even) td { background: var(--gray-01); }
+  .ft .yes { color: var(--grass-07); font-weight: 600; }
+  .ft .no  { color: var(--lava-07); }
+  .ft .par { color: var(--mustard-07); }
+  .ft-note { font-size: 11px; color: var(--gray-07); margin-top: 8px; }
+
+  /* ── Opp rows ── */
+  .opp-r { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+  .opp-r:last-child { margin-bottom: 0; }
+  .opp-r .ar { color: var(--purple-06); flex-shrink: 0; font-size: 14px; margin-top: 1px; }
+
+  /* ── Threat pills ── */
+  .threat { border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .threat:last-child { margin-bottom: 0; }
+  .threat-title { font-size: 12px; font-weight: 500; margin-bottom: 3px; }
+  .threat-body  { font-size: 12px; line-height: 1.5; }
+  .threat.purple { background: var(--purple-01); }
+  .threat.purple .threat-title { color: var(--purple-08); }
+  .threat.purple .threat-body  { color: var(--purple-09); }
+  .threat.mustard { background: var(--mustard-01); }
+  .threat.mustard .threat-title { color: var(--mustard-08); }
+  .threat.mustard .threat-body  { color: var(--mustard-09); }
+
+  /* ── Comp callouts ── */
+  .comp-pill { background: var(--purple-01); border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+  .comp-pill-title { font-size: 13px; font-weight: 500; color: var(--purple-09); margin-bottom: 2px; }
+  .comp-pill-body  { font-size: 12px; color: var(--purple-08); line-height: 1.5; }
+  .comp-gray { background: var(--gray-02); border-radius: 6px; padding: 12px; }
+  .comp-gray-title { font-size: 13px; font-weight: 500; color: var(--gray-10); margin-bottom: 2px; }
+  .comp-gray-body  { font-size: 12px; color: var(--gray-09); line-height: 1.5; }
+
+  /* ── Footer ── */
+  .mp-footer {
+    margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gray-03);
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .mp-footer a { font-size: 12px; color: var(--gray-08); text-decoration: none; }
+  .mp-footer a:hover { color: var(--purple-06); text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="header-logo">
+        <div class="logo-mark">
+          <!-- Mixpanel logomark approximation -->
+          <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="6" width="3" height="8" rx="1.5"/>
+            <rect x="7" y="3" width="3" height="14" rx="1.5"/>
+            <rect x="12" y="8" width="3" height="6" rx="1.5"/>
+            <rect x="17" y="5" width="1" height="1" rx="0.5"/>
+          </svg>
+        </div>
+        <span class="logo-name">Mixpanel</span>
+      </div>
+      <h1>Mixpanel vs Amplitude + Statsig</h1>
+      <span class="subtitle">GTM Field Guide · May 2026</span>
+    </div>
+    <span class="badge">Updated post-merger</span>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Situation</button>
+    <button class="tab" onclick="switchTab(1)">vs Amplitude</button>
+    <button class="tab" onclick="switchTab(2)">vs Statsig</button>
+    <button class="tab" onclick="switchTab(3)">Objections</button>
+    <button class="tab" onclick="switchTab(4)">The Offer</button>
+  </div>
+
+  <!-- ── PANEL 0: Situation ── -->
+  <div class="panel active" id="panel-0">
+
+    <div class="card dark">
+      <span class="lbl">What happened · May 6, 2026</span>
+      <div class="card-title">Amplitude acquired Statsig's brand, customers, and codebase. Not its people.</div>
+      <div class="card-body" style="margin-top:6px">
+        OpenAI acquired the Statsig engineering and product team. Amplitude now owns a platform whose builders no longer work on it. Statsig customers did not sign a contract with Amplitude — many are evaluating alternatives right now. The Optimizely CEO called it <em>"a race car without a driver."</em>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <span class="lbl">Two distinct threats</span>
+        <div class="threat purple">
+          <div class="threat-title">Amplitude</div>
+          <div class="threat-body">Broad analytics suite, now with bolted-on experimentation. Warehouse-native offering quietly killed in February 2026.</div>
+        </div>
+        <div class="threat mustard">
+          <div class="threat-title">Statsig (via Amplitude)</div>
+          <div class="threat-body">Warehouse-native experimentation + feature flags — running on borrowed time, no original engineers remain.</div>
+        </div>
+      </div>
+      <div class="card">
+        <span class="lbl">Our opportunity</span>
+        <div class="opp-r"><span class="ar">→</span><span style="font-size:13px;color:var(--body);line-height:1.5">Statsig customers are contract-free and evaluating alternatives now</span></div>
+        <div class="opp-r"><span class="ar">→</span><span style="font-size:13px;color:var(--body);line-height:1.5">Amplitude's warehouse-native deprecation creates architectural distrust</span></div>
+        <div class="opp-r"><span class="ar">→</span><span style="font-size:13px;color:var(--body);line-height:1.5">Statsig customers now face Amplitude's MTU pricing model at renewal</span></div>
+        <div class="opp-r"><span class="ar">→</span><span style="font-size:13px;color:var(--body);line-height:1.5">Speed matters — Amplitude is actively incentivising customers to stay</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">Feature comparison</span>
+      <table class="ft">
+        <colgroup>
+          <col style="width:46%"><col style="width:18%"><col style="width:18%"><col style="width:18%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:left">Feature</th>
+            <th style="color:var(--purple-06)">Mixpanel</th>
+            <th>Amplitude</th>
+            <th>Statsig</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Purpose-built engine (sub-second queries)</td><td><span class="yes">✓</span></td><td><span class="no">✕</span></td><td><span class="no">✕</span></td></tr>
+          <tr><td>Metric trees (KPI hierarchy)</td><td><span class="yes">✓</span></td><td><span class="no">✕</span></td><td><span class="no">✕</span></td></tr>
+          <tr><td>Revenue & LTV analytics</td><td><span class="yes">✓</span></td><td><span class="par">~</span></td><td><span class="no">✕</span></td></tr>
+          <tr><td>Group analytics (B2B account-level)</td><td><span class="yes">✓</span></td><td><span class="par">~</span></td><td><span class="par">~</span></td></tr>
+          <tr><td>Feature flags (server-side)</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr>
+          <tr><td>A/B experimentation</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr>
+          <tr><td>No-code web experimentation</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr>
+          <tr><td>Session replay (web)</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr>
+          <tr><td>Heatmaps (web)</td><td><span class="yes">✓</span></td><td><span class="no">✕</span></td><td><span class="no">✕</span></td></tr>
+          <tr><td>Identity resolution (cross-device)</td><td><span class="yes">✓</span></td><td><span class="par">~</span></td><td><span class="par">~</span></td></tr>
+          <tr><td>Warehouse connectors</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td><span class="no">✕</span></td></tr>
+        </tbody>
+      </table>
+      <div class="ft-note">~ = partial / limited capability</div>
+    </div>
+
+  </div><!-- /panel-0 -->
+
+  <!-- ── PANEL 1: vs Amplitude ── -->
+  <div class="panel" id="panel-1">
+
+    <div class="card">
+      <span class="lbl">Core narrative</span>
+      <div class="card-title">Platform instability is your wedge.</div>
+      <div class="card-body" style="margin-top:6px">Amplitude has spent 12 months in strategic flux — acquiring InfiniGrow, absorbing Statsig, and quietly killing their warehouse-native offering in February 2026. Mixpanel is a stable, focused platform. We go deeper, not broader.</div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <span class="lbl" style="color:var(--grass-08)">Where we win</span>
+        <div class="win-row"><span class="wi g">✓</span><div><div class="rt">Purpose-built engine</div><div class="rb">Sub-second queries. Amplitude's architecture shows latency at scale — their AI agents face the same bottleneck.</div></div></div>
+        <div class="win-row"><span class="wi g">✓</span><div><div class="rt">Metric trees</div><div class="rb">Native KPI hierarchy linking product work to top-line outcomes. Amplitude has no equivalent.</div></div></div>
+        <div class="win-row"><span class="wi g">✓</span><div><div class="rt">Group analytics</div><div class="rb">Deeper B2B account-level analysis. Amplitude's model is user-centric and rigid for B2B workflows.</div></div></div>
+      </div>
+      <div class="card">
+        <span class="lbl" style="color:var(--lava-08)">Watch out for</span>
+        <div class="loss-row"><span class="wi r">▲</span><div><div class="rt">Experimentation suite</div><div class="rb">Now backed by Statsig's codebase. Reframe: analytical depth matters more than feature flags.</div></div></div>
+        <div class="loss-row"><span class="wi r">▲</span><div><div class="rt">AI agents (Feb 2026)</div><div class="rb">Counter: AI is only as good as the query engine beneath it. Ours is faster.</div></div></div>
+        <div class="loss-row"><span class="wi r">▲</span><div><div class="rt">InfiniGrow acquisition</div><div class="rb">Revenue attribution play. Counter: specialised tools work better inside a focused analytics engine.</div></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">Trap-setting questions</span>
+      <div class="q-row">
+        <span class="tag t-purple" style="flex-shrink:0;margin-top:2px">Q1</span>
+        <div><div class="q-t">"How long does it take to load a complex funnel spanning multiple months?"</div><div class="q-w">Exposes architectural latency at scale — then run a live Mixpanel query to contrast.</div></div>
+      </div>
+      <div class="q-row">
+        <span class="tag t-purple" style="flex-shrink:0;margin-top:2px">Q2</span>
+        <div><div class="q-t">"How do you currently map your team's product metrics to company KPIs?"</div><div class="q-w">Amplitude has no native metric hierarchy — teams use spreadsheets. Land Metric Trees here.</div></div>
+      </div>
+      <div class="q-row">
+        <span class="tag t-purple" style="flex-shrink:0;margin-top:2px">Q3</span>
+        <div><div class="q-t">"Are you aware Amplitude deprecated their warehouse-native offering in February 2026?"</div><div class="q-w">Forces a re-evaluation. Both platforms now require data syncing — but Mixpanel's engine is faster.</div></div>
+      </div>
+    </div>
+
+  </div><!-- /panel-1 -->
+
+  <!-- ── PANEL 2: vs Statsig ── -->
+  <div class="panel" id="panel-2">
+
+    <div class="card c-purple">
+      <span class="lbl" style="color:var(--purple-07)">Critical context</span>
+      <div style="font-size:15px;font-weight:500;color:var(--purple-09);line-height:1.4;margin-bottom:6px">The engineers who built Statsig are now at OpenAI.</div>
+      <div style="font-size:13px;color:var(--purple-08);line-height:1.75">Amplitude owns the brand and codebase — not the institutional knowledge, product roadmap, or statistical expertise. Use this early in any conversation with a Statsig customer.</div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <span class="lbl" style="color:var(--grass-08)">Where we win</span>
+        <div class="win-row"><span class="wi g">✓</span><div><div class="rt">Metric trees</div><div class="rb">Statsig has no KPI hierarchy. Teams can't map experiment results to NRR or top-line retention.</div></div></div>
+        <div class="win-row"><span class="wi g">✓</span><div><div class="rt">Revenue & LTV analytics</div><div class="rb">Mixpanel tracks per-user lifetime value. Statsig only measures conversion within a 14-day experiment window.</div></div></div>
+        <div class="win-row"><span class="wi g">✓</span><div><div class="rt">Identity resolution</div><div class="rb">Mixpanel stitches web + mobile journeys seamlessly. Statsig's identity is tied strictly to experiment allocation.</div></div></div>
+      </div>
+      <div class="card">
+        <span class="lbl" style="color:var(--lava-08)">Watch out for</span>
+        <div class="loss-row"><span class="wi r">▲</span><div><div class="rt">Feature flags</div><div class="rb">Statsig was a leading server-side flagging tool. Reframe: flags are just the 'Act' phase. Mixpanel covers Observe → Analyse → Decide → Act.</div></div></div>
+        <div class="loss-row"><span class="wi r">▲</span><div><div class="rt">Warehouse-native preference</div><div class="rb">Counter: Mixpanel's Warehouse Connectors provide governance without warehouse latency.</div></div></div>
+        <div class="loss-row"><span class="wi r">▲</span><div><div class="rt">Bundled replays (50K free)</div><div class="rb">Counter: cheap tools are expensive when they can't answer complex questions about user behaviour.</div></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">Trap-setting questions</span>
+      <div class="q-row">
+        <span class="tag t-mustard" style="flex-shrink:0;margin-top:2px">Q1</span>
+        <div><div class="q-t">"How do your PMs discover which features to build before they create a feature flag?"</div><div class="q-w">Statsig handles 'Act' well but has no exploratory analytics. Show Mixpanel funnels and retention here.</div></div>
+      </div>
+      <div class="q-row">
+        <span class="tag t-mustard" style="flex-shrink:0;margin-top:2px">Q2</span>
+        <div><div class="q-t">"How are you mapping individual A/B test results to top-line KPIs like Net Retention?"</div><div class="q-w">Statsig has no Metric Trees — this is your clearest structural advantage.</div></div>
+      </div>
+      <div class="q-row">
+        <span class="tag t-mustard" style="flex-shrink:0;margin-top:2px">Q3</span>
+        <div><div class="q-t">"When a user moves from web to mobile, how does Statsig stitch that journey?"</div><div class="q-w">Highlights Statsig's limited identity resolution beyond experiment allocation.</div></div>
+      </div>
+    </div>
+
+  </div><!-- /panel-2 -->
+
+  <!-- ── PANEL 3: Objections ── -->
+  <div class="panel" id="panel-3">
+
+    <div class="card" style="margin-bottom:12px">
+      <span class="lbl">Amplitude objections</span>
+
+      <div class="obj">
+        <button class="obj-btn" onclick="toggleObj(this)">
+          <span class="obj-q">"Amplitude's Statsig partnership gives us everything in one tool."</span>
+          <span class="obj-ico">+</span>
+        </button>
+        <div class="obj-body" hidden>
+          <div class="ack"><div class="sl">Acknowledge</div><div class="st">Consolidation is a real priority — we hear this from a lot of enterprise buyers.</div></div>
+          <div class="rfm"><div class="sl">Reframe</div><div class="st">Consolidation only saves money if the integrated tools are actually adopted. Mixpanel's open ecosystem avoids locking teams into bolted-on acquisitions whose original engineers have since left. The Statsig product team is now at OpenAI — Amplitude inherited the codebase, not the institutional knowledge.</div></div>
+          <div class="rdr"><div class="sl">Redirect</div><div class="st">Which teams in your org would own the experimentation workflow day-to-day — engineers, or product managers who need self-serve access?</div></div>
+        </div>
+      </div>
+
+      <div class="obj">
+        <button class="obj-btn" onclick="toggleObj(this)">
+          <span class="obj-q">"We heard Amplitude is warehouse-native."</span>
+          <span class="obj-ico">+</span>
+        </button>
+        <div class="obj-body" hidden>
+          <div class="ack"><div class="sl">Acknowledge</div><div class="st">That was a significant part of their marketing until recently.</div></div>
+          <div class="rfm"><div class="sl">Reframe</div><div class="st">Amplitude deprecated their warehouse-native offering in February 2026 and pivoted back to a copy-based model. Both platforms now require data syncing — but Mixpanel's purpose-built engine delivers sub-second queries that warehouse-native tools can't match.</div></div>
+          <div class="rdr"><div class="sl">Redirect</div><div class="st">Since both platforms now require data syncing, would you like to see how our Warehouse Connectors automate that without an implementation backlog?</div></div>
+        </div>
+      </div>
+
+      <div class="obj">
+        <button class="obj-btn" onclick="toggleObj(this)">
+          <span class="obj-q">"Amplitude's AI agents look compelling."</span>
+          <span class="obj-ico">+</span>
+        </button>
+        <div class="obj-body" hidden>
+          <div class="ack"><div class="sl">Acknowledge</div><div class="st">Their AI launch in February generated real attention.</div></div>
+          <div class="rfm"><div class="sl">Reframe</div><div class="st">AI is only as good as the query engine underneath it. Mixpanel Spark AI runs on a purpose-built engine — natural language questions return answers in milliseconds. Amplitude's AI faces the same latency their analysts already experience.</div></div>
+          <div class="rdr"><div class="sl">Redirect</div><div class="st">When your team asks an AI question that requires scanning two years of historical behaviour, how important is response time?</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">Statsig objections</span>
+
+      <div class="obj">
+        <button class="obj-btn" onclick="toggleObj(this)">
+          <span class="obj-q">"Statsig gives us feature flags and experimentation in one tool."</span>
+          <span class="obj-ico">+</span>
+        </button>
+        <div class="obj-body" hidden>
+          <div class="ack"><div class="sl">Acknowledge</div><div class="st">Statsig is genuinely strong for managing feature flags and running A/B tests.</div></div>
+          <div class="rfm"><div class="sl">Reframe</div><div class="st">Experimentation is only the 'Act' phase. Mixpanel covers the full loop — Observe, Analyse, Decide, Act — so you know what to experiment on, and can connect results back to business KPIs.</div></div>
+          <div class="rdr"><div class="sl">Redirect</div><div class="st">How are your product managers currently discovering the friction points that inform their experiment backlog?</div></div>
+        </div>
+      </div>
+
+      <div class="obj">
+        <button class="obj-btn" onclick="toggleObj(this)">
+          <span class="obj-q">"Statsig connects directly to our data warehouse and our data team requires it."</span>
+          <span class="obj-ico">+</span>
+        </button>
+        <div class="obj-body" hidden>
+          <div class="ack"><div class="sl">Acknowledge</div><div class="st">Centralising data in the warehouse is great practice for governance.</div></div>
+          <div class="rfm"><div class="sl">Reframe</div><div class="st">Mixpanel integrates via Warehouse Connectors — you get governance without sacrificing speed. Our purpose-built engine delivers sub-second queries that warehouse-native tools cannot match.</div></div>
+          <div class="rdr"><div class="sl">Redirect</div><div class="st">Have your product teams experienced latency when running complex behavioural queries directly against the warehouse?</div></div>
+        </div>
+      </div>
+
+      <div class="obj">
+        <button class="obj-btn" onclick="toggleObj(this)">
+          <span class="obj-q">"We get session replay included for free with Statsig."</span>
+          <span class="obj-ico">+</span>
+        </button>
+        <div class="obj-body" hidden>
+          <div class="ack"><div class="sl">Acknowledge</div><div class="st">Bundled replay is useful for basic qualitative debugging.</div></div>
+          <div class="rfm"><div class="sl">Reframe</div><div class="st">The value of replay isn't watching videos — it's filtering them by complex behavioural cohorts. Mixpanel lets you pivot directly from a funnel drop-off to the exact replays of users who failed to convert, without switching tools.</div></div>
+          <div class="rdr"><div class="sl">Redirect</div><div class="st">How much time does your team spend sifting through replays to find the ones that actually matter?</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /panel-3 -->
+
+  <!-- ── PANEL 4: The Offer ── -->
+  <div class="panel" id="panel-4">
+
+    <div class="offer-hero">
+      <span class="lbl">Competitor buy-out programme · Statsig customers only</span>
+      <div class="offer-n">100% of Year 1 Experimentation &amp; Feature Flags ARR free</div>
+      <div class="offer-s">Extended from our standard 75% programme. Full year one cost covered when Statsig customers add Mixpanel Experimentation &amp; Feature Flags.</div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <span class="lbl">Requirements</span>
+        <div class="req-row"><div class="req-dot"></div><div><div class="req-l">24-month+ contract</div><div class="req-n">Renewal or early renewal qualifies</div></div></div>
+        <div class="req-row"><div class="req-dot"></div><div><div class="req-l">Deal Desk approval required</div><div class="req-n">Flag as 'Amplitude / Statsig competitive response' in CPQ notes — get this before presenting to any customer</div></div></div>
+        <div class="req-row"><div class="req-dot"></div><div><div class="req-l">Healthy core margins</div><div class="req-n">Eligibility depends on the underlying analytics deal margin</div></div></div>
+      </div>
+      <div class="card">
+        <span class="lbl">Your comp</span>
+        <div class="comp-pill">
+          <div class="comp-pill-title">Full quota credit</div>
+          <div class="comp-pill-body">Credits do not reduce your attainment on qualifying deals</div>
+        </div>
+        <div class="comp-gray">
+          <div class="comp-gray-title">Target accounts</div>
+          <div class="comp-gray-body">37 known accounts (~$2.68M ARR) in paid book · 195 Statsig NA accounts in Salesforce report</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">Proof points</span>
+      <div class="proof-row">
+        <span class="tag t-purple">Step</span>
+        <span class="tag t-pool" style="font-size:10px">fintech</span>
+        <span style="font-size:13px;color:var(--body)">+14% direct deposits via Mixpanel Experimentation</span>
+      </div>
+      <div class="proof-row">
+        <span class="tag t-purple">Neon</span>
+        <span class="tag t-pool" style="font-size:10px">fintech</span>
+        <span style="font-size:13px;color:var(--body)">1,400 experiments → +168% revenue</span>
+      </div>
+      <div class="proof-row">
+        <span class="tag t-purple">Kolon Mall</span>
+        <span class="tag t-pool" style="font-size:10px">e-commerce</span>
+        <span style="font-size:13px;color:var(--body)">Built a culture of experimentation from the ground up on Mixpanel</span>
+      </div>
+    </div>
+
+    <div class="card c-grass" style="margin-bottom:0">
+      <span class="lbl" style="color:var(--grass-08)">Move fast</span>
+      <div style="font-size:13px;color:var(--grass-09);line-height:1.75">Amplitude is actively incentivising Statsig customers to stay. Reach out to your Statsig accounts now. Every week you wait is a week Amplitude has to lock them in.</div>
+    </div>
+
+  </div><!-- /panel-4 -->
+
+  <!-- Footer -->
+  <div class="mp-footer">
+    <a href="https://www.notion.so/mxpnl/Statsig-Battlecard-316e0ba9256281d1b00de7df1e335b21" target="_blank">↗ Statsig battlecard</a>
+    <a href="https://www.notion.so/316e0ba92562813c9c46c21363403b78" target="_blank">↗ Amplitude battlecard</a>
+    <a href="https://docs.google.com/document/d/1O-sYbRoK32O4Fk2OEna-vBbuvulsQ19B5GbXQ_qiz9C/edit" target="_blank">↗ How to respond (GTM doc)</a>
+    <a href="https://amplitude.com/blog/amplitude-and-statsig-partnership" target="_blank">↗ Amplitude announcement</a>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+  function switchTab(idx) {
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+    document.querySelectorAll('.panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+  }
+
+  function toggleObj(btn) {
+    const body = btn.nextElementSibling;
+    const ico  = btn.querySelector('.obj-ico');
+    const open = !body.hidden;
+    body.hidden = open;
+    ico.textContent = open ? '+' : '−';
+  }
+</script>
+</body>
+</html>
